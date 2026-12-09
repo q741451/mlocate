@@ -56,7 +56,7 @@ cd "$BUILD_DIR"
 	mitr_cv_sys_proc_mounts=/proc/self/mounts \
 	groupname=root
 
-make -j"$(nproc)" groupname=root
+make -j"$(nproc)" AR="${TRIPLET}-ar" RANLIB="${TRIPLET}-ranlib" groupname=root
 
 "${TRIPLET}-strip" src/locate src/updatedb
 cp src/locate src/updatedb "$DIST_DIR/"
