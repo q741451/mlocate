@@ -50,15 +50,15 @@ cd "$BUILD_DIR"
 	CC="${TRIPLET}-gcc" \
 	AR="${TRIPLET}-ar" \
 	RANLIB="${TRIPLET}-ranlib" \
-	CFLAGS="-Os -fcommon" \
-	LDFLAGS="-static" \
+	CFLAGS="-Os -fno-pie -ffunction-sections -fdata-sections -fno-asynchronous-unwind-tables -fcommon" \
+	LDFLAGS="-no-pie -static -Wl,--gc-sections" \
 	ac_cv_path_SORT=sort \
 	mitr_cv_sys_proc_mounts=/proc/self/mounts \
 	groupname=root
 
 make -j"$(nproc)" AR="${TRIPLET}-ar" RANLIB="${TRIPLET}-ranlib" groupname=root
 
-"${TRIPLET}-strip" src/locate src/updatedb
+"${TRIPLET}-strip" --strip-all -R .comment -R .note src/locate src/updatedb
 cp src/locate src/updatedb "$DIST_DIR/"
 cp "$SRC_DIR/COPYING" "$DIST_DIR/" 2>/dev/null || true
 
