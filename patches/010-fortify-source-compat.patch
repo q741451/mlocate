@@ -1,0 +1,15 @@
+gnulib's "#define realpath rpl_realpath" breaks the fortify headers.
+From Alpine aports community/mlocate/01-fortify-source-compat.patch, configure
+hunk only: patching the m4 file too makes automake regenerate configure at
+build time and drops CONFIGURE_VARS.
+
+--- a/configure	2012-09-22 06:13:53.000000000 +0400
++++ b/configure	2017-02-24 00:28:09.645357065 +0300
+@@ -6666,7 +6666,6 @@
+   gl_LIBOBJS="$gl_LIBOBJS canonicalize-lgpl.$ac_objext"
+ 
+ 
+-$as_echo "#define realpath rpl_realpath" >>confdefs.h
+ 
+ 
+ 

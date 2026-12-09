@@ -1,0 +1,115 @@
+name: Static Build & Release
+
+on:
+  push:
+    branches: [ main ]
+    tags:
+      - 'v*-static*'
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: x86_64
+            tag: x86_64-linux-musl
+            qemu: ""
+          - name: aarch64
+            tag: aarch64-linux-musl
+            qemu: qemu-aarch64
+          - name: armv7-hf
+            tag: arm-linux-musleabihf
+            qemu: qemu-arm
+          - name: armv5-sf
+            tag: arm-linux-musleabi
+            qemu: qemu-arm
+          - name: mips-sf
+            tag: mips-linux-muslsf
+            qemu: qemu-mips
+          - name: mipsel-sf
+            tag: mipsel-linux-muslsf
+            qemu: qemu-mipsel
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Pull cross toolchain image
+        run: docker pull abcfy2/muslcc-toolchain-ubuntu:${{ matrix.tag }}
+
+      - name: Build static binaries
+        run: |
+          set -e
+          docker run --rm \
+            -v "${{ github.workspace }}":/work \
+            -w /work \
+            abcfy2/muslcc-toolchain-ubuntu:${{ matrix.tag }} \
+            bash -c '
+              set -e
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update -qq
+              apt-get install -y -qq --no-install-recommends \
+                make autotools-dev curl ca-certificates xz-utils patch file >/dev/null
+              bash scripts/build-static.sh ${{ matrix.tag }}
+            '
+
+      - name: Smoke test
+        run: |
+          set -e
+          QEMU="${{ matrix.qemu }}"
+          if [ -n "$QEMU" ]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq --no-install-recommends qemu-user >/dev/null
+          fi
+          $QEMU "dist/${{ matrix.tag }}/locate" --version
+          $QEMU "dist/${{ matrix.tag }}/updatedb" --version
+
+      - name: Package
+        run: |
+          set -e
+          OUT="mlocate-${{ matrix.name }}"
+          mkdir -p "release/$OUT"
+          cp "dist/${{ matrix.tag }}"/* "release/$OUT/"
+          tar -C release -czf "release/$OUT.tar.gz" "$OUT"
+          rm -rf "release/$OUT"
+          ls -lh release/
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mlocate-${{ matrix.name }}
+          path: release/mlocate-${{ matrix.name }}.tar.gz
+          if-no-files-found: error
+
+  release:
+    name: Create Release
+    needs: [build]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download all release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: mlocate-*
+          path: artifacts
+
+      - name: Flatten artifacts
+        run: |
+          mkdir -p release
+          find artifacts -type f -exec cp {} release/ \;
+          cd release && sha256sum * > SHA256SUMS.txt
+          ls -la
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release/*
+          generate_release_notes: true
