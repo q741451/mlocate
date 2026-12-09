@@ -48,6 +48,8 @@ cd "$BUILD_DIR"
 	--localstatedir=/srv/var \
 	--disable-nls \
 	CC="${TRIPLET}-gcc" \
+	AR="${TRIPLET}-ar" \
+	RANLIB="${TRIPLET}-ranlib" \
 	CFLAGS="-Os -fcommon" \
 	LDFLAGS="-static" \
 	ac_cv_path_SORT=sort \
